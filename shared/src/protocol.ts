@@ -24,6 +24,8 @@ export const WinReason = {
 export type WinReason = (typeof WinReason)[keyof typeof WinReason];
 
 export interface RoomSettings {
+  /** Seats in the room (host decides, up to MAX_PLAYERS). */
+  maxPlayers: number;
   impostorCount: number;
   killCooldownSec: number;
   tasksPerPlayer: number;
@@ -34,6 +36,7 @@ export interface RoomSettings {
 }
 
 export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
+  maxPlayers: 10,
   impostorCount: 1,
   killCooldownSec: 25,
   tasksPerPlayer: 4,
@@ -42,6 +45,16 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   emergencyMeetings: 1,
   confirmEjects: true,
 });
+
+/** Public information about a room, looked up by code before joining (REST). */
+export interface RoomPreview {
+  code: string;
+  phase: GamePhase;
+  playerCount: number;
+  maxPlayers: number;
+  /** OK = can join now; FULL = no free seats; IN_PROGRESS = the game has started. */
+  status: 'OK' | 'FULL' | 'IN_PROGRESS';
+}
 
 /** Returned after create/join/reconnect. Store it to reconnect after a page reload. */
 export interface JoinedRoom {

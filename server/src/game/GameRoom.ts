@@ -11,7 +11,6 @@ import {
   isMoving,
   KILL_RANGE,
   LOBBY_DISCONNECT_GRACE_MS,
-  MAX_PLAYERS,
   MeetingReason,
   MeetingStage,
   moveWithCollision,
@@ -33,6 +32,7 @@ import {
   type MoveInput,
   type PlayerColor,
   type RoomSettings,
+  type RoomPreview,
   type RoomSettingsPatch,
   type RoomView,
   type Vector2,
@@ -199,6 +199,24 @@ export class GameRoom {
     return this.activePlayers().length === 0;
   }
 
+  /** Public lookup by code (REST): no names, no roles — only whether you can join. */
+  preview(): RoomPreview {
+    const playerCount = this.activePlayers().length;
+    const status =
+      this.phase !== GamePhase.WAITING
+        ? 'IN_PROGRESS'
+        : playerCount >= this.settings.maxPlayers
+          ? 'FULL'
+          : 'OK';
+    return {
+      code: this.code,
+      phase: this.phase,
+      playerCount,
+      maxPlayers: this.settings.maxPlayers,
+      status,
+    };
+  }
+
   getPlayer(id: string): PlayerState | undefined {
     const p = this.players.get(id);
     return p && !p.left ? p : undefined;
@@ -218,7 +236,10 @@ export class GameRoom {
     userId: string | null,
   ): PlayerState {
     if (this.phase !== GamePhase.WAITING) throw new GameError(ErrorCode.GAME_IN_PROGRESS);
-    if (this.activePlayers().length >= MAX_PLAYERS) throw new GameError(ErrorCode.ROOM_FULL);
+    // Seat check and insert happen in the same synchronous call: Node.js runs one socket
+    // event at a time, so two simultaneous joins can never both see the last free seat.
+    if (this.activePlayers().length >= this.settings.maxPlayers)
+      throw new GameError(ErrorCode.ROOM_FULL);
 
     const spawn = this.spawnFor(this.activePlayers().length);
     const player: PlayerState = {
@@ -285,6 +306,9 @@ export class GameRoom {
   updateSettings(playerId: string, patch: RoomSettingsPatch): void {
     this.requireHost(playerId);
     if (this.phase !== GamePhase.WAITING) throw new GameError(ErrorCode.INVALID_STATE);
+    if (patch.maxPlayers !== undefined && patch.maxPlayers < this.activePlayers().length) {
+      throw new GameError(ErrorCode.NOT_ALLOWED, 'More players are already in the room');
+    }
     const next = { ...this.settings };
     for (const [key, value] of Object.entries(patch) as [keyof RoomSettings, never][]) {
       if (value !== undefined) next[key] = value;

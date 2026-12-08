@@ -32,16 +32,20 @@ export interface RunningServer {
 export function createServer(options: ServerOptions): RunningServer {
   const persistence = options.persistence ?? createMemoryPersistence();
   const auth = new AuthService(options.authSecret);
+  // The app is created before the RoomManager (which needs the socket server),
+  // so the lobby lookup is bound lazily.
+  let rooms: RoomManager | null = null;
   const app = createApp({
     auth,
     persistence,
+    lobby: { preview: (code) => rooms?.preview(code) ?? null },
     ...(options.serveClient !== undefined ? { serveClient: options.serveClient } : {}),
     ...(options.trustProxy !== undefined ? { trustProxy: options.trustProxy } : {}),
   });
   const httpServer = createHttpServer(app);
   const io = createSocketServer(httpServer, { corsOrigins: options.corsOrigins, auth });
 
-  const rooms = new RoomManager({
+  rooms = new RoomManager({
     map: SKYWARD_MAP,
     rng: options.rng ?? cryptoRng,
     transport: createSocketTransport(io),
@@ -51,9 +55,10 @@ export function createServer(options: ServerOptions): RunningServer {
   });
   attachRealtime(io, rooms, auth);
   rooms.start();
+  const roomManager = rooms;
 
   const close = async () => {
-    rooms.stop();
+    roomManager.stop();
     await new Promise<void>((resolve, reject) => {
       // io.close() also closes the underlying HTTP server
       void io.close((err) => (err ? reject(err) : resolve()));
@@ -61,5 +66,5 @@ export function createServer(options: ServerOptions): RunningServer {
     await persistence.close();
   };
 
-  return { httpServer, io, rooms, persistence, close };
+  return { httpServer, io, rooms: roomManager, persistence, close };
 }

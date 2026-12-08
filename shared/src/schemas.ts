@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   MAX_IMPOSTORS,
+  MAX_PLAYERS,
   MIN_IMPOSTORS,
   PLAYER_NAME_MAX_LENGTH,
   PLAYER_NAME_MIN_LENGTH,
@@ -68,6 +69,7 @@ export const lobbyUpdateSchema = z
 export type LobbyUpdatePayload = z.infer<typeof lobbyUpdateSchema>;
 
 export const roomSettingsSchema = z.strictObject({
+  maxPlayers: z.number().int().min(3).max(MAX_PLAYERS),
   impostorCount: z.number().int().min(MIN_IMPOSTORS).max(MAX_IMPOSTORS),
   killCooldownSec: z.number().int().min(10).max(60),
   tasksPerPlayer: z.number().int().min(1).max(8),

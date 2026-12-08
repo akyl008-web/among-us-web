@@ -2,15 +2,18 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
-import type { HealthResponse } from '@stellar/shared';
+import { roomCodeSchema, type HealthResponse, type RoomPreview } from '@stellar/shared';
 import type { AuthService } from '../auth/AuthService.js';
 import type { Persistence } from '../db/types.js';
 import { logger } from '../lib/logger.js';
 import { SERVER_VERSION } from '../version.js';
 import { createAuthRouter } from './authRoutes.js';
+import { rateLimit } from './rateLimit.js';
 
 export interface AppDeps {
   auth: AuthService;
+  /** Lobby lookups for GET /api/rooms/:code. */
+  lobby?: { preview(code: string): RoomPreview | null };
   persistence: Persistence;
   serveClient?: boolean;
   trustProxy?: boolean;
@@ -43,6 +46,15 @@ export function createApp(deps: AppDeps): express.Express {
       persistence: deps.persistence.kind,
     };
     res.json(body);
+  });
+
+  // Lobby "Read": check a code before joining. Rate-limited so codes cannot be enumerated.
+  app.get('/api/rooms/:code', rateLimit(20, 1), (req, res) => {
+    const parsed = roomCodeSchema.safeParse(req.params.code);
+    if (!parsed.success) return void res.status(400).json({ error: 'VALIDATION_FAILED' });
+    const preview = deps.lobby?.preview(parsed.data);
+    if (!preview) return void res.status(404).json({ error: 'ROOM_NOT_FOUND' });
+    res.json(preview);
   });
 
   app.use('/api', createAuthRouter(deps.auth, deps.persistence));

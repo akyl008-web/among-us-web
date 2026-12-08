@@ -1,4 +1,4 @@
-import type { PlayerColor, Role } from '@stellar/shared';
+import type { PlayerColor, Role, RoomPreview } from '@stellar/shared';
 import { SERVER_URL } from '../config/env';
 import { tokenStorage } from './storage';
 
@@ -60,3 +60,14 @@ export const api = {
   me: () => call<{ profile: PublicProfile; matches: OwnMatch[] }>('/profile/me'),
   leaderboard: () => call<PublicProfile[]>('/leaderboard'),
 };
+
+/** GET /api/rooms/:code — public lookup before joining (null = no such room). */
+export async function fetchRoomPreview(
+  code: string,
+  signal: AbortSignal,
+): Promise<RoomPreview | null> {
+  const res = await fetch(`${SERVER_URL}/api/rooms/${encodeURIComponent(code)}`, { signal });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as RoomPreview;
+}

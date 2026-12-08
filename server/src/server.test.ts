@@ -145,6 +145,44 @@ describe('Socket.IO rooms', () => {
     guest.socket.disconnect();
   });
 
+  it('gives the last free seat to exactly one of two simultaneous players (4/5 → 5/5)', async () => {
+    const host = await createRoom();
+    const code = host.joined.code;
+    expect(await host.socket.emitWithAck('lobby:settings', { maxPlayers: 5 })).toEqual({
+      ok: true,
+      data: null,
+    });
+    for (const name of ['Bob', 'Cat', 'Dan']) await joinRoom(code, name);
+
+    const [first, second] = await Promise.all([connect(), connect()]);
+    const results = await Promise.all([
+      first.emitWithAck('room:join', { code, name: 'Eve' }),
+      second.emitWithAck('room:join', { code, name: 'Fox' }),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.error === 'ROOM_FULL')).toHaveLength(1);
+
+    const preview = await (await fetch(`${baseUrl}/api/rooms/${code}`)).json();
+    expect(preview).toEqual({
+      code,
+      phase: 'WAITING',
+      playerCount: 5,
+      maxPlayers: 5,
+      status: 'FULL',
+    });
+  });
+
+  it('looks rooms up by code over REST without leaking players', async () => {
+    const host = await createRoom('Secret');
+    const res = await fetch(`${baseUrl}/api/rooms/${host.joined.code.toLowerCase()}`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ status: 'OK', playerCount: 1 });
+    expect(JSON.stringify(body)).not.toContain('Secret');
+    expect((await fetch(`${baseUrl}/api/rooms/ZZZZZZ`)).status).toBe(404);
+    expect((await fetch(`${baseUrl}/api/rooms/bad!`)).status).toBe(400);
+  });
+
   it('rejects unknown codes and malformed payloads', async () => {
     const socket = await connect();
     expect(await socket.emitWithAck('room:join', { code: 'ZZZZZZ', name: 'Bob' })).toMatchObject({

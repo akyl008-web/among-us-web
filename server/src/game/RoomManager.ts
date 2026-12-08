@@ -11,6 +11,7 @@ import {
   type JoinedRoom,
   type JoinRoomPayload,
   type ReconnectPayload,
+  type RoomPreview,
   type RoomView,
   type WorldSnapshot,
 } from '@stellar/shared';
@@ -87,6 +88,11 @@ export class RoomManager {
     const player = room.addPlayer(payload.name, payload.color, userId);
     this.bind(socketId, room.code, player.id);
     return { code: room.code, playerId: player.id, sessionToken: player.sessionToken };
+  }
+
+  /** REST "Read" of the lobby CRUD: public info by code, or null if there is no such room. */
+  preview(code: string): RoomPreview | null {
+    return this.rooms.get(code)?.preview() ?? null;
   }
 
   /** Re-attaches a socket to an existing player (page reload, network drop). */

@@ -1857,3 +1857,28 @@ kbd {
   margin: 0;
   color: var(--ok);
 }
+
+/* -------------------------------------------------------- room preview */
+
+.preview {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.preview--ok {
+  color: var(--ok);
+}
+
+.preview--bad {
+  color: var(--bad);
+}
+
+.preview--warn {
+  color: var(--warn);
+}
+
+.preview--muted {
+  color: var(--text-muted);
+  font-weight: normal;
+}

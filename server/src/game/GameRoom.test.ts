@@ -88,6 +88,25 @@ describe('GameRoom: lobby', () => {
     expect(dup.name).toBe('Player0 2');
   });
 
+  it('respects the host-defined seat limit and never lowers it below the current count', () => {
+    const { room, host, ids } = setup(4);
+    expectError(() => room.updateSettings(ids[1]!, { maxPlayers: 5 }), 'NOT_HOST');
+    expectError(() => room.updateSettings(host, { maxPlayers: 3 }), 'NOT_ALLOWED'); // 4 already inside
+    room.updateSettings(host, { maxPlayers: 5 });
+    expect(room.preview()).toMatchObject({ playerCount: 4, maxPlayers: 5, status: 'OK' });
+    room.addPlayer('Fifth', undefined, null);
+    expectError(() => room.addPlayer('Sixth', undefined, null), 'ROOM_FULL');
+    expect(room.preview()).toMatchObject({ playerCount: 5, maxPlayers: 5, status: 'FULL' });
+  });
+
+  it('frees a seat when someone leaves the lobby', () => {
+    const { room, host, ids } = setup(4);
+    room.updateSettings(host, { maxPlayers: 4 });
+    expectError(() => room.addPlayer('Late', undefined, null), 'ROOM_FULL');
+    room.removePlayer(ids[3]!);
+    expect(room.addPlayer('Late', undefined, null).name).toBe('Late');
+  });
+
   it('only lets the host change settings and start', () => {
     const { room, ids } = setup(4);
     expectError(() => room.updateSettings(ids[1]!, { impostorCount: 2 }), 'NOT_HOST');

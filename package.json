@@ -33,7 +33,8 @@
     "db:migrate": "npm run db:migrate -w @stellar/server",
     "db:studio": "npm run db:studio -w @stellar/server",
     "map:generate": "node scripts/generate-map.mjs",
-    "bots": "node scripts/bots.mjs"
+    "bots": "node scripts/bots.mjs",
+    "demo:race": "node scripts/race-join.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { MAX_PLAYERS, type RoomSettings, type RoomView } from '@stellar/shared';
+import type { RoomSettings, RoomView } from '@stellar/shared';
 import { errorText } from '../../net/errors';
 import { useGameSession } from '../../net/useSession';
 import { Avatar } from '../components/Avatar';
 import { ColorPicker } from '../components/ColorPicker';
 
 const SETTINGS: { key: keyof RoomSettings; label: string; options: number[]; suffix?: string }[] = [
+  { key: 'maxPlayers', label: 'Мест в комнате', options: [3, 4, 5, 6, 7, 8, 9, 10] },
   { key: 'impostorCount', label: 'Предателей', options: [1, 2] },
   {
     key: 'killCooldownSec',
@@ -75,7 +76,7 @@ export function Lobby({ room }: { room: RoomView }) {
       <div className="lobby-grid">
         <section className="panel">
           <h2 className="panel-title">
-            Экипаж {room.players.length}/{MAX_PLAYERS}
+            Экипаж {room.players.length}/{room.settings.maxPlayers}
           </h2>
           <ul className="player-list">
             {room.players.map((p) => (
@@ -126,7 +127,11 @@ export function Lobby({ room }: { room: RoomView }) {
                   }
                 >
                   {options.map((o) => (
-                    <option key={o} value={o}>
+                    <option
+                      key={o}
+                      value={o}
+                      disabled={key === 'maxPlayers' && o < room.players.length}
+                    >
                       {o}
                       {suffix ?? ''}
                     </option>

@@ -9,6 +9,7 @@ import {
 } from '@stellar/shared';
 import { errorText } from '../../net/errors';
 import { prefsStorage } from '../../net/storage';
+import { useRoomPreview, type PreviewState } from '../../net/useRoomPreview';
 import { useGameSession, useSessionState } from '../../net/useSession';
 import { Avatar } from '../components/Avatar';
 import { ColorPicker } from '../components/ColorPicker';
@@ -33,6 +34,9 @@ export function MainMenu({ onSolo }: Props) {
 
   const nameCheck = playerNameSchema.safeParse(name);
   const codeCheck = roomCodeSchema.safeParse(code);
+  const preview = useRoomPreview(codeCheck.success ? codeCheck.data : null);
+  const joinBlocked =
+    preview.kind === 'not-found' || (preview.kind === 'found' && preview.room.status !== 'OK');
   const online = connection === 'connected';
 
   const run = async (action: () => Promise<void>) => {
@@ -124,14 +128,19 @@ export function MainMenu({ onSolo }: Props) {
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               aria-label="Код комнаты"
             />
-            <button type="submit" className="btn" disabled={busy || !online || !codeCheck.success}>
+            <button
+              type="submit"
+              className="btn"
+              disabled={busy || !online || !codeCheck.success || joinBlocked}
+            >
               Войти
             </button>
           </form>
+          <RoomPreviewLine preview={preview} />
           {error && <p className="error">{error}</p>}
           <p className="hint">
             {online
-              ? `До ${MAX_PLAYERS} игроков в комнате. Поделитесь кодом с друзьями.`
+              ? `Хост выбирает число мест (до ${MAX_PLAYERS}). Поделитесь кодом с друзьями.`
               : 'Подключение к серверу…'}
           </p>
         </section>
@@ -140,4 +149,34 @@ export function MainMenu({ onSolo }: Props) {
       </div>
     </div>
   );
+}
+
+/** "Room found · 3/5" under the code field — feedback before joining. */
+function RoomPreviewLine({ preview }: { preview: PreviewState }) {
+  switch (preview.kind) {
+    case 'idle':
+      return null;
+    case 'loading':
+      return <p className="preview preview--muted">Проверяем код…</p>;
+    case 'not-found':
+      return <p className="preview preview--bad">Комната не найдена</p>;
+    case 'error':
+      return <p className="preview preview--muted">Не удалось проверить код</p>;
+    case 'found': {
+      const { status, playerCount, maxPlayers } = preview.room;
+      if (status === 'FULL')
+        return (
+          <p className="preview preview--bad">
+            Комната заполнена ({playerCount}/{maxPlayers})
+          </p>
+        );
+      if (status === 'IN_PROGRESS')
+        return <p className="preview preview--warn">Игра уже идёт — войти нельзя</p>;
+      return (
+        <p className="preview preview--ok">
+          Комната найдена · игроков {playerCount}/{maxPlayers}
+        </p>
+      );
+    }
+  }
 }
