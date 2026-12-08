@@ -15,6 +15,7 @@ import {
 } from '@stellar/shared';
 import { characterTextureKey } from '../art/characterTextures';
 import { PlayerSprite } from '../entities/PlayerSprite';
+import { TaskMarkers } from '../world/taskMarkers';
 import { KeyboardInput } from '../input/KeyboardInput';
 import { Interpolator } from '../world/Interpolator';
 import { createShipMap } from '../world/shipMap';
@@ -55,7 +56,7 @@ export class ShipScene extends Phaser.Scene {
   private proximity: Proximity = NO_PROXIMITY;
   private proximityTimer = 0;
   private lastRoomName: string | null | undefined;
-  private taskMarkers = new Map<string, Phaser.GameObjects.Container>();
+  private tasks!: TaskMarkers;
   private stationMarkers = new Map<string, Phaser.GameObjects.Arc>();
   private darkness!: Phaser.GameObjects.RenderTexture;
   private visionBrush!: Phaser.GameObjects.Graphics;
@@ -131,31 +132,7 @@ export class ShipScene extends Phaser.Scene {
   // ------------------------------------------------------------ world setup
 
   private createMarkers(): void {
-    for (const task of SKYWARD_MAP.tasks) {
-      const ring = this.add.circle(0, 0, 18).setStrokeStyle(3, 0xfacc15);
-      const arrow = this.add.triangle(0, -34, 0, 0, 14, 0, 7, 10, 0xfacc15);
-      const marker = this.add
-        .container(task.x, task.y, [ring, arrow])
-        .setDepth(-500)
-        .setVisible(false);
-      this.tweens.add({
-        targets: arrow,
-        y: -28,
-        duration: 600,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
-      this.tweens.add({
-        targets: ring,
-        scale: 1.2,
-        alpha: 0.5,
-        duration: 800,
-        yoyo: true,
-        repeat: -1,
-      });
-      this.taskMarkers.set(task.id, marker);
-    }
+    this.tasks = new TaskMarkers(this);
     for (const station of SKYWARD_MAP.sabotageStations) {
       const marker = this.add
         .circle(station.x, station.y, 22)
@@ -317,10 +294,10 @@ export class ShipScene extends Phaser.Scene {
 
   private updateMarkers(room: RoomView): void {
     const showTasks = room.phase === 'PLAYING' && room.you.role === Role.CREWMATE && room.you.alive;
-    for (const [id, marker] of this.taskMarkers) {
-      const own = room.you.tasks.find((t) => t.id === id);
-      marker.setVisible(showTasks && !!own && !own.done);
-    }
+    const activeTasks = new Set(
+      showTasks ? room.you.tasks.filter((t) => !t.done).map((t) => t.id) : [],
+    );
+    this.tasks.update(activeTasks);
     for (const [id, marker] of this.stationMarkers) {
       const station = SKYWARD_MAP.sabotageStations.find((s) => s.id === id)!;
       const active =

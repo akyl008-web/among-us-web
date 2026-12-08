@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import type { RoomView } from '@stellar/shared';
+import { SKYWARD_MAP, type RoomView } from '@stellar/shared';
 import { createGameBridge } from '../../game/bridge/GameBridge';
 import type { UseTarget } from '../../game/world/proximity';
 import { useGameSession } from '../../net/useSession';
@@ -19,11 +19,23 @@ export function GameScreen({ room }: { room: RoomView }) {
   const bridge = useMemo(() => createGameBridge(), []);
   const start = useMemo(() => ({ mode: 'online' as const, bridge, session }), [bridge, session]);
   const [task, setTask] = useState<Extract<UseTarget, { kind: 'task' }> | null>(null);
+  const [completingId, setCompletingId] = useState<string | null>(null);
 
   // The server is the source of truth: the window is open only while the server
   // confirms this task is active (a meeting or death cancels it automatically).
+  // While the success animation plays, the server has already cleared it — keep the window.
   const activeTask =
-    task && room.phase === 'PLAYING' && room.you.activeTaskId === task.taskId ? task : null;
+    task &&
+    room.phase === 'PLAYING' &&
+    (room.you.activeTaskId === task.taskId || completingId === task.taskId)
+      ? task
+      : null;
+  const me = room.players.find((p) => p.id === room.you.id);
+
+  const closeTask = () => {
+    setTask(null);
+    setCompletingId(null);
+  };
   const inputLocked = room.phase !== 'PLAYING' || activeTask !== null;
 
   useEffect(() => {
@@ -44,7 +56,21 @@ export function GameScreen({ room }: { room: RoomView }) {
             taskId={activeTask.taskId}
             title={activeTask.title}
             type={activeTask.type}
-            onClose={() => setTask(null)}
+            room={SKYWARD_MAP.tasks.find((t) => t.id === activeTask.taskId)?.room ?? ''}
+            playerName={me?.name ?? ''}
+            playerColor={me?.color ?? 'cyan'}
+            onSubmit={async () => {
+              setCompletingId(activeTask.taskId);
+              await session.completeTask(activeTask.taskId);
+            }}
+            onCancel={() => {
+              void session.cancelTask().catch(() => {});
+              closeTask();
+            }}
+            onCompleted={() => {
+              session.toast(`Задание выполнено: ${activeTask.title}`);
+              closeTask();
+            }}
           />
         )}
         {room.phase === 'STARTING' && <RoleReveal room={room} />}

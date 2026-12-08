@@ -11,6 +11,8 @@ export interface GameBridgeEvents {
   'game:proximity': Proximity;
   'game:location': { room: string | null };
   'ui:inputLocked': { locked: boolean };
+  /** Solo walk: which tasks are still to do (drives markers and proximity). */
+  'ui:soloTasks': { activeIds: string[] };
 }
 
 export type GameBridge = TypedEventEmitter<GameBridgeEvents>;
